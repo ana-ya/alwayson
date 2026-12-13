@@ -33,6 +33,7 @@ type Config struct {
 	MCPServers          []MCPServer
 	MCPHeaders          []MCPHeader
 	MCPAllowTools       []MCPToolAllow
+	GitHubAllowOwners   string
 	MCPListen           string
 	EventsBuffer        int
 	XRayServer          string
@@ -102,6 +103,7 @@ func Default() Config {
 		GeminiLiveModel:     "gemini-3.8-live",
 		GeminiTimeout:       30 * time.Second,
 		EventsBuffer:        1000,
+		GitHubAllowOwners:   "triageagent-dev",
 		XRayServer:          "xray",
 		XRayMemoryMap:       "session",
 		ThresholdWarning:    0.2,
@@ -184,6 +186,8 @@ func (c *Config) AddFlags(fs *flag.FlagSet) {
 		"Extra HTTP header for an upstream MCP server, repeatable. Format name:Key=Value. A bearer token can also come from MCP_<NAME>_TOKEN.")
 	fs.Var((*mcpToolAllowList)(&c.MCPAllowTools), "mcp-allow-tools",
 		"Limit which tools of an upstream MCP server chat, voice and reflection may use, repeatable. Format server=tool,tool,prefix_* (names as the server reports them, * wildcards allowed, bare * means all). A server without this flag exposes all its tools.")
+	fs.StringVar(&c.GitHubAllowOwners, "github-allow-owners", c.GitHubAllowOwners,
+		"Comma-separated list of allowed GitHub repository owners.")
 	fs.StringVar(&c.MCPListen, "mcp-listen", c.MCPListen,
 		"Listen address for the alwayson MCP server (Streamable HTTP at /mcp). Empty (default) disables it. Example: :8090.")
 	fs.IntVar(&c.EventsBuffer, "events-buffer", c.EventsBuffer,
@@ -396,6 +400,11 @@ func (c *Config) Validate() error {
 		}
 		seen[s.Name] = struct{}{}
 	}
+	for _, owner := range strings.Split(c.GitHubAllowOwners, ",") {
+		if strings.TrimSpace(owner) == "" {
+			return fmt.Errorf("--github-allow-owners must contain non-empty owner names")
+		}
+	}
 	allowSeen := make(map[string]struct{}, len(c.MCPAllowTools))
 	for _, a := range c.MCPAllowTools {
 		key := strings.ToLower(a.Server)
@@ -415,6 +424,15 @@ func (c *Config) Validate() error {
 		allowSeen[key] = struct{}{}
 	}
 	return nil
+}
+
+// GitHubOwners returns the configured GitHub repository owners.
+func (c Config) GitHubOwners() []string {
+	owners := strings.Split(c.GitHubAllowOwners, ",")
+	for i := range owners {
+		owners[i] = strings.ToLower(strings.TrimSpace(owners[i]))
+	}
+	return owners
 }
 
 // AllowToolsFor returns the --mcp-allow-tools patterns keyed by lower-cased

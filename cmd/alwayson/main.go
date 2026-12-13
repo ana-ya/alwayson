@@ -264,7 +264,7 @@ func run() error {
 	}
 	tools := mcpserver.NewGateway(mcpserver.NewInternal(sources, log), mcpMgr, mcpserver.GatewayOptions{
 		AllowTools:  cfg.AllowToolsFor(),
-		AllowOwners: []string{"triageagent-dev"},
+		AllowOwners: cfg.GitHubOwners(),
 		KubeContext: cluster.Context,
 		Log:         log,
 	})

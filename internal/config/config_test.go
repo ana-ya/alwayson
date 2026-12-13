@@ -388,3 +388,69 @@ func TestMCPAllowToolsRejectsBadValues(t *testing.T) {
 		t.Fatal("duplicate server must fail")
 	}
 }
+
+func TestGitHubAllowOwnersFlag(t *testing.T) {
+	tests := []struct {
+		name    string
+		args    []string
+		want    string
+		wantErr bool
+	}{
+		{
+			name: "default",
+			want: "triageagent-dev",
+		},
+		{
+			name: "multiple owners",
+			args: []string{
+				"--github-allow-owners=triageagent-dev,ana-ya",
+			},
+			want: "triageagent-dev,ana-ya",
+		},
+		{
+			name: "normalize owners",
+			args: []string{
+				"--github-allow-owners= TriageAgent-Dev , ANA-YA ",
+			},
+			want: "triageagent-dev,ana-ya",
+		},
+		{
+			name:    "empty allowlist",
+			args:    []string{"--github-allow-owners="},
+			wantErr: true,
+		},
+		{
+			name:    "trailing comma",
+			args:    []string{"--github-allow-owners=ana-ya,"},
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := Default()
+			fs := flag.NewFlagSet("test", flag.ContinueOnError)
+			c.AddFlags(fs)
+
+			if err := fs.Parse(tt.args); err != nil {
+				t.Fatal(err)
+			}
+
+			err := c.Validate()
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("expected validation error")
+				}
+				return
+			}
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if got := strings.Join(c.GitHubOwners(), ","); got != tt.want {
+				t.Fatalf("GitHubOwners() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
