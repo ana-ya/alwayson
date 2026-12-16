@@ -191,7 +191,7 @@ func (o Options) voice(w http.ResponseWriter, r *http.Request) {
 func (o Options) liveConfig(ctx context.Context) *genai.LiveConnectConfig {
 	system := o.Chat.SystemPrompt(ctx) + voiceNote
 	var decls []*genai.FunctionDeclaration
-	for _, d := range o.Chat.ToolDecls() {
+	for _, d := range o.voiceChat().ToolDecls() {
 		decls = append(decls, &genai.FunctionDeclaration{Name: d.Name, Description: d.Description, ParametersJsonSchema: llm.GeminiSchema(d.Schema)})
 	}
 	cfg := &genai.LiveConnectConfig{
@@ -254,7 +254,7 @@ func (o Options) pumpLive(ctx context.Context, sess LiveSession, send func(int, 
 					continue
 				}
 				_ = sendJSON(voiceOut{Type: "tool", Name: fc.Name})
-				resps = append(resps, &genai.FunctionResponse{ID: fc.ID, Name: fc.Name, Response: o.Chat.CallTool(ctx, fc.Name, fc.Args)})
+				resps = append(resps, &genai.FunctionResponse{ID: fc.ID, Name: fc.Name, Response: o.voiceChat().CallTool(ctx, fc.Name, fc.Args)})
 			}
 			if err := sess.SendToolResponse(resps); err != nil {
 				_ = sendJSON(voiceOut{Type: "error", Text: "tool response: " + err.Error()})

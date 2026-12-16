@@ -85,3 +85,35 @@ make docker
 docker run --rm -v "$HOME/.kube/config":/kube/config:ro alwayson \
   --kubeconfig=/kube/config --context=your-context
 ```
+
+### MAX-02: interactive AX task management
+
+The text chat can list and describe AX tasks and propose suspension or resumption.
+The operator must click the confirmation button for each proposed operation.
+The feature is off by default.
+
+| Flag | Purpose |
+| --- | --- |
+| `--max-ax-enabled` | Enable the text chat AX tools. |
+| `--max-ax-endpoint` | Internal gRPC address, default `ax-server.ax-system.svc.cluster.local:8080`. |
+| `--max-ax-allowed` | Comma-separated mutation identities. Only `default/sample-835359` is eligible. Empty denies all mutations. |
+
+Example requests are “List AX tasks in default”, “Describe default/sample-835359”,
+and “Suspend default/sample-835359”. Confirm the operation in the chat to execute it.
+Use “Resume default/sample-835359” to request resumption.
+
+The tools are `list_ax_tasks`, `get_ax_task`, `suspend_ax_task` and
+`resume_ax_task`. Mutation proposals expire after two minutes and can be used once.
+AlwaysOn and alwayson-diagnostic cannot be mutated. AX status is read again after
+an operation. A timeout can leave the outcome unverified. Check AX Studio before
+retrying an unverified operation.
+
+Enable these flags only on the regular Deployment. Reflection, voice and external
+MCP clients do not receive the AX tools. The AX endpoint uses plaintext gRPC on
+the existing internal network. AX does not authenticate callers, so keep its
+network policy and sandbox isolation intact. The chat UI assumes trusted local
+access. Same-origin confirmation protects browser requests against cross-site
+submission and does not provide user authentication.
+
+The client uses AX v0.4.0-rc.2 generated types. Task status can be unknown when
+AX cannot read the underlying actor. Lifecycle calls may take several minutes.

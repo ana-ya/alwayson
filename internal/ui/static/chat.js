@@ -87,7 +87,27 @@ export function mountChat(root, config, hooks = {}) {
     let modelMsg = null;
     try {
       await streamChat(history, (ev) => {
-        if (ev.type === 'tool') pending.textContent = `calling ${ev.tool}…`;
+        if (ev.type === 'confirmation' && ev.confirmation) {
+          const p = ev.confirmation;
+          const row = note(`Confirm ${p.operation} of ${p.atespace}/${p.name}? `);
+          const button = el('button', { type: 'button' }, 'Confirm');
+          row.append(button);
+          button.addEventListener('click', async () => {
+            button.disabled = true;
+            try {
+              const res = await fetch('/api/ax/confirm', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: p.confirmation_id }),
+              });
+              const result = await res.json();
+              row.textContent = result.verified
+                ? `Verified ${p.operation}: ${p.atespace}/${p.name} · ${result.task.state}`
+                : `Unverified ${p.operation}: ${result.error || result.task?.state || 'unknown'}`;
+              history.push({ role: 'model', text: row.textContent });
+            } catch (e) { row.textContent = `Confirmation failed: ${e.message}`; }
+          });
+        }
+        else if (ev.type === 'tool') pending.textContent = `calling ${ev.tool}…`;
         else if (ev.type === 'text') {
           answer += ev.text;
           if (!modelMsg) {

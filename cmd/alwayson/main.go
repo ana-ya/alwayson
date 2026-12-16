@@ -14,6 +14,7 @@ import (
 
 	"github.com/rs/zerolog"
 	"github.com/triageagent-dev/alwayson/internal/analyzer"
+	"github.com/triageagent-dev/alwayson/internal/ax"
 	"github.com/triageagent-dev/alwayson/internal/chat"
 	"github.com/triageagent-dev/alwayson/internal/config"
 	"github.com/triageagent-dev/alwayson/internal/controller"
@@ -274,11 +275,20 @@ func run() error {
 		}
 	}
 
+	var confirmations *ax.Confirmations
+	if cfg.MAXEnabled {
+		axClient, conn, err := ax.Dial(cfg.AXEndpoint, strings.Split(cfg.AXAllowed, ","))
+		if err != nil {
+			return fmt.Errorf("AX client: %w", err)
+		}
+		defer conn.Close()
+		confirmations = &ax.Confirmations{Client: axClient}
+	}
 	if cfg.MCPListen != "" {
 		info := version.Current(cluster.Context, cluster.Server)
 		srv := mcpserver.New(cfg.MCPListen, info, log, sources)
 		if cfg.UI {
-			srv.Handle("/", newUI(ctx, cfg, log, gem, xr, srv, sources, store, workspace, tracker, tools))
+			srv.Handle("/", newUI(ctx, cfg, log, gem, xr, srv, sources, store, workspace, tracker, tools, confirmations))
 		}
 		if err := srv.Start(ctx); err != nil {
 			return fmt.Errorf("mcp listen %s: %w", cfg.MCPListen, err)
@@ -305,7 +315,7 @@ func run() error {
 // chat on --chat-model and voice on the Live model (both need --gemini), with
 // the chat/voice system prompt from x-ray memory.
 func newUI(ctx context.Context, cfg config.Config, log zerolog.Logger, gem *gemini.Client, xr *xray.Client,
-	srv *mcpserver.Server, sources mcpserver.Sources, store *issue.Store, workspace string, tracker *usage.Tracker, tools mcpserver.ToolRunner) http.Handler {
+	srv *mcpserver.Server, sources mcpserver.Sources, store *issue.Store, workspace string, tracker *usage.Tracker, tools mcpserver.ToolRunner, confirmations *ax.Confirmations) http.Handler {
 	if tools == nil {
 		tools = srv.Internal()
 	}
@@ -341,6 +351,13 @@ func newUI(ctx context.Context, cfg config.Config, log zerolog.Logger, gem *gemi
 		}
 	} else {
 		opts.Chat = engine // tools for the views; chat/voice report disabled
+	}
+	// Voice keeps the original tool surface.
+	if confirmations != nil && opts.Chat != nil {
+		voiceEngine := &chat.Engine{Model: engine.Model, Tools: tools, Memory: engine.Memory, Prompt: engine.Prompt, LLM: engine.LLM, Log: log}
+		opts.VoiceChat = voiceEngine
+		engine.Tools = &chat.AXTools{Base: tools, Confirm: confirmations}
+		opts.AXConfirm = confirmations
 	}
 	log.Info().Str("component", "ui").Str("listen", cfg.MCPListen).Bool("chat", engine.LLM != nil).Str("chat_model", cfg.ChatModel).
 		Bool("voice", opts.Live != nil).Str("voice_model", opts.VoiceModel).Str("prompt_key", cfg.ChatPromptKey).Msg("web UI enabled")

@@ -51,11 +51,12 @@ type Message struct {
 
 // Event is streamed to the browser while a chat request runs.
 type Event struct {
-	Type  string         `json:"type"` // tool, text, done, error
-	Tool  string         `json:"tool,omitempty"`
-	Args  map[string]any `json:"args,omitempty"`
-	Text  string         `json:"text,omitempty"`
-	Model string         `json:"model,omitempty"`
+	Type         string         `json:"type"` // tool, text, done, error
+	Tool         string         `json:"tool,omitempty"`
+	Args         map[string]any `json:"args,omitempty"`
+	Text         string         `json:"text,omitempty"`
+	Model        string         `json:"model,omitempty"`
+	Confirmation map[string]any `json:"confirmation,omitempty"`
 }
 
 // Engine runs chat requests.
@@ -249,7 +250,12 @@ func (e *Engine) Run(ctx context.Context, history []Message, emit func(Event)) e
 				continue
 			}
 			emit(Event{Type: "tool", Tool: c.Name, Args: c.Args})
-			results = append(results, llm.ToolResult{ID: c.ID, Name: c.Name, Response: e.CallTool(ctx, c.Name, c.Args)})
+			result := e.CallTool(ctx, c.Name, c.Args)
+			if (c.Name == "suspend_ax_task" || c.Name == "resume_ax_task") && result["confirmation_id"] != nil {
+				emit(Event{Type: "confirmation", Confirmation: result})
+				result = map[string]any{"status": "awaiting explicit user confirmation in UI"}
+			}
+			results = append(results, llm.ToolResult{ID: c.ID, Name: c.Name, Response: result})
 		}
 		turns = append(turns, llm.Turn{Role: "tool", Results: results})
 	}

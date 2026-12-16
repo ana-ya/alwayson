@@ -454,3 +454,10 @@ func TestGitHubAllowOwnersFlag(t *testing.T) {
 		})
 	}
 }
+
+func TestMAXDisabledByDefault(t *testing.T) {
+	c := Default()
+	if c.MAXEnabled || c.AXAllowed != "" {
+		t.Fatal("AX must be disabled and deny mutations by default")
+	}
+}

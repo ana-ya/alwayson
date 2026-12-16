@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/rs/zerolog"
+	"github.com/triageagent-dev/alwayson/internal/ax"
 	"github.com/triageagent-dev/alwayson/internal/chat"
 	"github.com/triageagent-dev/alwayson/internal/filter"
 	"github.com/triageagent-dev/alwayson/internal/issue"
@@ -61,6 +62,8 @@ type Options struct {
 	CatalogTTL  time.Duration  // default 5m; ignored when Catalog is nil
 	Issues      IssueLister
 	Events      EventLister
+	AXConfirm   *ax.Confirmations
+	VoiceChat   *chat.Engine
 	Chat        *chat.Engine // nil disables chat
 	ChatModel   string
 	ChatTimeout time.Duration // whole chat request, default 4m
@@ -108,6 +111,9 @@ func Handler(o Options) http.Handler {
 	mux.HandleFunc("GET /api/graph", o.graph)
 	mux.HandleFunc("GET /api/usage", o.usage)
 	mux.HandleFunc("POST /api/chat", o.chat)
+	if o.AXConfirm != nil {
+		mux.HandleFunc("POST /api/ax/confirm", o.confirmAX)
+	}
 	mux.HandleFunc("GET /api/voice", o.voice)
 	return mux
 }

@@ -11,6 +11,9 @@ import (
 
 // Config holds process flags for alwayson.
 type Config struct {
+	MAXEnabled          bool
+	AXEndpoint          string
+	AXAllowed           string
 	Kubeconfig          string
 	Context             string
 	Master              string
@@ -88,6 +91,7 @@ type Config struct {
 // when no kubeconfig file is found.
 func Default() Config {
 	return Config{
+		AXEndpoint:          "ax-server.ax-system.svc.cluster.local:8080",
 		Resync:              0,
 		LogLevel:            "info",
 		LogFormat:           "console",
@@ -142,6 +146,9 @@ func Default() Config {
 
 // AddFlags registers flags on fs.
 func (c *Config) AddFlags(fs *flag.FlagSet) {
+	fs.BoolVar(&c.MAXEnabled, "max-ax-enabled", c.MAXEnabled, "Enable interactive AX task management")
+	fs.StringVar(&c.AXEndpoint, "max-ax-endpoint", c.AXEndpoint, "Internal AX gRPC endpoint")
+	fs.StringVar(&c.AXAllowed, "max-ax-allowed", c.AXAllowed, "Comma-separated allowed atespace/task identities")
 	fs.StringVar(&c.Kubeconfig, "kubeconfig", c.Kubeconfig,
 		"Path to a kubeconfig file. Defaults to $KUBECONFIG or ~/.kube/config. If no file is found, in-cluster config is used.")
 	fs.StringVar(&c.Context, "context", c.Context,
