@@ -123,3 +123,5 @@ confirmation tokens are bound to the session that requested them and expire
 after two minutes. Secure cookies are required except for loopback HTTP lab
 access. Sessions expire on server restart. Browser session isolation does not
 provide authenticated user authorization. Keep the UI on a trusted network.
+
+See [scheduled cluster reports](docs/scheduled-cluster-reports.md) for the in-memory scheduler and its limitations.
