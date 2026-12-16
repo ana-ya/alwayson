@@ -228,7 +228,7 @@ func (c *Client) FindService(ctx context.Context, name, namespace string, candid
 	for _, q := range queries {
 		// Always ask the server for kind=service. Fall back without kind only
 		// if that call itself fails (for example an older schema).
-		got, err := c.search(ctx, q, "service", 8)
+		got, err := c.search(ctx, q, "Service", 8)
 		if err != nil {
 			got, err = c.search(ctx, q, "", 8)
 		}
@@ -272,7 +272,7 @@ func (c *Client) SearchServices(ctx context.Context, query, order string, limit 
 	if limit <= 0 {
 		limit = 50
 	}
-	hits, err := c.searchOrdered(ctx, query, "service", order, limit)
+	hits, err := c.searchOrdered(ctx, query, "Service", order, limit)
 	if err != nil {
 		return nil, err
 	}

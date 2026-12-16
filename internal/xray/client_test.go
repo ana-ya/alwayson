@@ -463,8 +463,8 @@ func TestSearchArgsIncludeMapAndKindWhenSet(t *testing.T) {
 		if call.Args["map"] != "trial-triage-services" {
 			t.Fatalf("search_graph args missing map: %+v", call.Args)
 		}
-		if call.Args["kind"] != "service" {
-			t.Fatalf("search_graph args missing kind=service: %+v", call.Args)
+		if call.Args["kind"] != "Service" {
+			t.Fatalf("search_graph args missing kind=Service: %+v", call.Args)
 		}
 		if call.Args["query"] == nil || call.Args["query"] == "" {
 			t.Fatalf("search_graph args missing query: %+v", call.Args)
@@ -502,8 +502,8 @@ func TestSearchArgsOmitMapWhenUnset(t *testing.T) {
 		if _, ok := call.Args["map"]; ok {
 			t.Fatalf("map should be omitted when unset: %+v", call.Args)
 		}
-		if call.Args["kind"] != "service" {
-			t.Fatalf("kind=service still required when map is unset: %+v", call.Args)
+		if call.Args["kind"] != "Service" {
+			t.Fatalf("kind=Service still required when map is unset: %+v", call.Args)
 		}
 	}
 	for _, call := range rec.callsNamed("get_graph_node") {
