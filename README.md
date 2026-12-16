@@ -117,3 +117,9 @@ submission and does not provide user authentication.
 
 The client uses AX v0.4.0-rc.2 generated types. Task status can be unknown when
 AX cannot read the underlying actor. Lifecycle calls may take several minutes.
+
+Browser sessions use a server-signed, HttpOnly, SameSite=Strict cookie. AX
+confirmation tokens are bound to the session that requested them and expire
+after two minutes. Secure cookies are required except for loopback HTTP lab
+access. Sessions expire on server restart. Browser session isolation does not
+provide authenticated user authorization. Keep the UI on a trusted network.

@@ -4,10 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
+	"github.com/triageagent-dev/alwayson/internal/browsersession"
 	"github.com/triageagent-dev/alwayson/internal/chat"
 )
 
@@ -20,9 +20,7 @@ func (o Options) voiceChat() *chat.Engine {
 
 func (o Options) confirmAX(w http.ResponseWriter, r *http.Request) {
 	// Require a browser-originated request with a non-simple content type.
-	origin, err := url.Parse(r.Header.Get("Origin"))
-	if err != nil || origin.Host == "" || !strings.EqualFold(origin.Host, r.Host) ||
-		(origin.Scheme != "http" && origin.Scheme != "https") ||
+	if !browsersession.SameOrigin(r) ||
 		!strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "same-origin confirmation required"})
 		return

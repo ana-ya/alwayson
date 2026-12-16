@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	"github.com/triageagent-dev/alwayson/internal/browsersession"
 )
 
 type proposal struct {
-	op, space, name string
-	expires         time.Time
+	session, op, space, name string
+	expires                  time.Time
 }
 type Confirmations struct {
 	Client  *Client
@@ -19,7 +21,11 @@ type Confirmations struct {
 	pending map[string]proposal
 }
 
-func (c *Confirmations) Propose(op, space, name string) (string, error) {
+func (c *Confirmations) Propose(ctx context.Context, op, space, name string) (string, error) {
+	session := browsersession.FromContext(ctx)
+	if session == "" {
+		return "", fmt.Errorf("browser session required")
+	}
 	if (op != "suspend" && op != "resume") || !c.Client.Allowed(space, name) {
 		return "", fmt.Errorf("task mutation forbidden")
 	}
@@ -41,7 +47,7 @@ func (c *Confirmations) Propose(op, space, name string) (string, error) {
 	if len(c.pending) >= 100 {
 		return "", fmt.Errorf("too many pending confirmations")
 	}
-	c.pending[id] = proposal{op, space, name, time.Now().Add(2 * time.Minute)}
+	c.pending[id] = proposal{session: session, op: op, space: space, name: name, expires: time.Now().Add(2 * time.Minute)}
 	return id, nil
 }
 
@@ -49,10 +55,12 @@ func (c *Confirmations) Propose(op, space, name string) (string, error) {
 func (c *Confirmations) Confirm(ctx context.Context, id string) (View, bool, error) {
 	c.mu.Lock()
 	p, ok := c.pending[id]
-	delete(c.pending, id)
-	c.mu.Unlock()
-	if !ok || time.Now().After(p.expires) {
+	session := browsersession.FromContext(ctx)
+	if !ok || session == "" || p.session != session || !time.Now().Before(p.expires) {
+		c.mu.Unlock()
 		return View{}, false, fmt.Errorf("confirmation expired or invalid")
 	}
+	delete(c.pending, id)
+	c.mu.Unlock()
 	return c.Client.Change(ctx, p.op, p.space, p.name)
 }

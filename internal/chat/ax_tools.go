@@ -65,7 +65,7 @@ func (t *AXTools) Call(ctx context.Context, name string, args map[string]any) (m
 		if name == "resume_ax_task" {
 			op = "resume"
 		}
-		id, err := t.Confirm.Propose(op, a.Atespace, a.Name)
+		id, err := t.Confirm.Propose(ctx, op, a.Atespace, a.Name)
 		if err != nil {
 			return nil, err
 		}

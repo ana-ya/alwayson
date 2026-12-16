@@ -19,6 +19,7 @@ import (
 
 	"github.com/rs/zerolog"
 	"github.com/triageagent-dev/alwayson/internal/ax"
+	"github.com/triageagent-dev/alwayson/internal/browsersession"
 	"github.com/triageagent-dev/alwayson/internal/chat"
 	"github.com/triageagent-dev/alwayson/internal/filter"
 	"github.com/triageagent-dev/alwayson/internal/issue"
@@ -115,7 +116,7 @@ func Handler(o Options) http.Handler {
 		mux.HandleFunc("POST /api/ax/confirm", o.confirmAX)
 	}
 	mux.HandleFunc("GET /api/voice", o.voice)
-	return mux
+	return browsersession.New().Middleware(mux)
 }
 
 func secure(h http.Handler) http.Handler {

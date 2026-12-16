@@ -4,7 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/triageagent-dev/alwayson/internal/browsersession"
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -84,20 +89,21 @@ func TestConfirmationAndTimeout(t *testing.T) {
 	if _, _, err := c.Confirm(context.Background(), "fake"); err == nil {
 		t.Fatal("missing consent")
 	}
-	id, err := c.Propose("suspend", "default", "sample-835359")
+	session := testSession(t)
+	id, err := c.Propose(session, "suspend", "default", "sample-835359")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if f.calls != 0 {
 		t.Fatal("proposal mutated")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	ctx, cancel := context.WithTimeout(session, 20*time.Millisecond)
 	defer cancel()
 	_, ok, _ := c.Confirm(ctx, id)
 	if ok {
 		t.Fatal("unverified state accepted")
 	}
-	if _, _, err := c.Confirm(context.Background(), id); err == nil {
+	if _, _, err := c.Confirm(session, id); err == nil {
 		t.Fatal("reused token")
 	}
 }
@@ -120,5 +126,89 @@ func TestSanitizedView(t *testing.T) {
 		if strings.Contains(string(b), s) {
 			t.Fatalf("sensitive field %q in %s", s, b)
 		}
+	}
+}
+
+func sessionPair(t *testing.T) (context.Context, context.Context) {
+	t.Helper()
+	m := browsersession.New()
+	issue := func() context.Context {
+		var ctx context.Context
+		h := m.Middleware(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { ctx = r.Context() }))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "http://localhost/", nil))
+		if browsersession.FromContext(ctx) == "" {
+			t.Fatal("session not issued")
+		}
+		return ctx
+	}
+	return issue(), issue()
+}
+func testSession(t *testing.T) context.Context { a, _ := sessionPair(t); return a }
+
+func TestSessionBoundConfirmation(t *testing.T) {
+	a, b := sessionPair(t)
+	f := &fake{state: api.TaskState_TASK_STATE_RUNNING}
+	c := &Confirmations{Client: New(f, []string{"default/sample-835359"})}
+	id, err := c.Propose(a, "suspend", "default", "sample-835359")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ctx := range []context.Context{context.Background(), b} {
+		if _, _, err := c.Confirm(ctx, id); err == nil {
+			t.Fatal("unauthorized confirmation")
+		}
+	}
+	if _, ok, err := c.Confirm(a, id); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	if _, _, err := c.Confirm(a, id); err == nil {
+		t.Fatal("replay accepted")
+	}
+	if f.calls != 1 {
+		t.Fatal(f.calls)
+	}
+	if _, err := c.Propose(context.Background(), "resume", "default", "sample-835359"); err == nil {
+		t.Fatal("missing session")
+	}
+}
+
+func TestExpiredConfirmation(t *testing.T) {
+	a := testSession(t)
+	c := &Confirmations{Client: New(&fake{}, []string{"default/sample-835359"})}
+	id, err := c.Propose(a, "suspend", "default", "sample-835359")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := c.pending[id]
+	p.expires = time.Now().Add(-time.Second)
+	c.pending[id] = p
+	if _, _, err := c.Confirm(a, id); err == nil {
+		t.Fatal("expired token accepted")
+	}
+}
+
+func TestConcurrentConfirmation(t *testing.T) {
+	a := testSession(t)
+	f := &fake{state: api.TaskState_TASK_STATE_RUNNING}
+	c := &Confirmations{Client: New(f, []string{"default/sample-835359"})}
+	id, err := c.Propose(a, "suspend", "default", "sample-835359")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	var successes atomic.Int32
+	for i := 0; i < 20; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, ok, err := c.Confirm(a, id)
+			if ok && err == nil {
+				successes.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	if successes.Load() != 1 || f.calls != 1 {
+		t.Fatalf("successes %d calls %d", successes.Load(), f.calls)
 	}
 }
