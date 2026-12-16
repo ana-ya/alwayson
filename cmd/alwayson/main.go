@@ -286,7 +286,7 @@ func run() error {
 		confirmations = &ax.Confirmations{Client: axClient}
 	}
 	var sched *scheduler.Scheduler
-	if cfg.MCPListen != "" && cfg.UI && cfg.Gemini && gem != nil {
+	if schedulerReady(cfg, gem != nil, xr != nil, tools) {
 		sched = scheduler.New(scheduler.ClusterReport(tools), func(ctx context.Context, id, report string) error {
 			if xr == nil {
 				return fmt.Errorf("X-Ray unavailable")
@@ -297,6 +297,8 @@ func run() error {
 		})
 		sched.Start(ctx)
 		defer sched.Stop()
+	} else if cfg.SchedulerEnabled {
+		log.Warn().Msg("scheduler requires UI, MCP listener, Gemini, X-Ray and allowed Kubernetes report tools")
 	}
 	if cfg.MCPListen != "" {
 		info := version.Current(cluster.Context, cluster.Server)
@@ -366,9 +368,28 @@ func newUI(ctx context.Context, cfg config.Config, log zerolog.Logger, gem *gemi
 	} else {
 		opts.Chat = engine // tools for the views; chat/voice report disabled
 	}
+	wireInteractiveTools(&opts, engine, tools, confirmations, sched)
+	log.Info().Str("component", "ui").Str("listen", cfg.MCPListen).Bool("chat", engine.LLM != nil).Str("chat_model", cfg.ChatModel).
+		Bool("voice", opts.Live != nil).Str("voice_model", opts.VoiceModel).Str("prompt_key", cfg.ChatPromptKey).Msg("web UI enabled")
+	return ui.Handler(opts)
+}
+
+// schedulerReady checks the explicit opt-in and the dependencies used by reports.
+func schedulerReady(cfg config.Config, gemAvailable, xrayAvailable bool, tools mcpserver.ToolRunner) bool {
+	if !cfg.SchedulerEnabled || cfg.MCPListen == "" || !cfg.UI || !cfg.Gemini || !gemAvailable || !xrayAvailable || tools == nil {
+		return false
+	}
+	found := map[string]bool{}
+	for _, spec := range tools.Specs() {
+		found[spec.Name] = true
+	}
+	return found["k8s_resources_list"] && found["k8s_events_list"]
+}
+
+func wireInteractiveTools(opts *ui.Options, engine *chat.Engine, tools mcpserver.ToolRunner, confirmations *ax.Confirmations, sched *scheduler.Scheduler) {
 	// Voice keeps the original tool surface.
 	if confirmations != nil && opts.Chat != nil {
-		voiceEngine := &chat.Engine{Model: engine.Model, Tools: tools, Memory: engine.Memory, Prompt: engine.Prompt, LLM: engine.LLM, Log: log}
+		voiceEngine := &chat.Engine{Model: engine.Model, Tools: tools, Memory: engine.Memory, Prompt: engine.Prompt, LLM: engine.LLM, Log: engine.Log}
 		opts.VoiceChat = voiceEngine
 		engine.Tools = &chat.AXTools{Base: tools, Confirm: confirmations}
 		opts.AXConfirm = confirmations
@@ -376,13 +397,10 @@ func newUI(ctx context.Context, cfg config.Config, log zerolog.Logger, gem *gemi
 	if sched != nil {
 		opts.Scheduler = sched
 		if opts.VoiceChat == nil {
-			opts.VoiceChat = &chat.Engine{Model: engine.Model, Tools: tools, Memory: engine.Memory, Prompt: engine.Prompt, LLM: engine.LLM, Log: log}
+			opts.VoiceChat = &chat.Engine{Model: engine.Model, Tools: tools, Memory: engine.Memory, Prompt: engine.Prompt, LLM: engine.LLM, Log: engine.Log}
 		}
 		engine.Tools = &chat.SchedulerTools{Base: engine.Tools, Scheduler: sched}
 	}
-	log.Info().Str("component", "ui").Str("listen", cfg.MCPListen).Bool("chat", engine.LLM != nil).Str("chat_model", cfg.ChatModel).
-		Bool("voice", opts.Live != nil).Str("voice_model", opts.VoiceModel).Str("prompt_key", cfg.ChatPromptKey).Msg("web UI enabled")
-	return ui.Handler(opts)
 }
 
 func seedChatPrompt(ctx context.Context, cfg config.Config, log zerolog.Logger, xr *xray.Client, loader *prompt.Loader) {

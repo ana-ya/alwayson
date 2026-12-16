@@ -11,6 +11,7 @@ import (
 
 // Config holds process flags for alwayson.
 type Config struct {
+	SchedulerEnabled    bool
 	MAXEnabled          bool
 	AXEndpoint          string
 	AXAllowed           string
@@ -146,6 +147,7 @@ func Default() Config {
 
 // AddFlags registers flags on fs.
 func (c *Config) AddFlags(fs *flag.FlagSet) {
+	fs.BoolVar(&c.SchedulerEnabled, "scheduler-enabled", c.SchedulerEnabled, "Enable scheduled cluster reports in interactive text chat")
 	fs.BoolVar(&c.MAXEnabled, "max-ax-enabled", c.MAXEnabled, "Enable interactive AX task management")
 	fs.StringVar(&c.AXEndpoint, "max-ax-endpoint", c.AXEndpoint, "Internal AX gRPC endpoint")
 	fs.StringVar(&c.AXAllowed, "max-ax-allowed", c.AXAllowed, "Comma-separated allowed atespace/task identities")

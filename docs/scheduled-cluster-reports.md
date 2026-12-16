@@ -18,7 +18,7 @@ The browser polls while the page is visible. Reloading or reopening the page wit
 - Tasks progress through Pending, Running, Persisting and Completed, or Failed. The failure field distinguishes execution from persistence. A report remains available in the session if X-Ray persistence fails.
 - The report reads nodes, pods, deployments, recent warning events and kube-system pods through the existing Kubernetes MCP gateway. Missing or failed sources are marked unavailable. Kubernetes MCP may restrict lists to an authorized namespace when cluster-wide access is unavailable. Lists are limited to five pages of 200 items per source and displayed details are capped.
 - Successful reports are saved to the configured X-Ray workspace with the stable key `cluster-report:<task ID>` and a seven-day TTL. Completion requires successful persistence.
-- Configure the existing `k8s` MCP server and allow `resources_list` and `events_list` if an allowlist is in use. X-Ray must be available to complete persistence. The scheduler is available with the web UI and Gemini enabled.
+- Configure the existing `k8s` MCP server and allow `resources_list` and `events_list` if an allowlist is in use. X-Ray must be available to complete persistence. Scheduling is off by default. Enable it with `--scheduler-enabled` alongside the web UI, MCP listener, Gemini, connected X-Ray and allowed Kubernetes report tools. AX lifecycle management remains independently controlled by `--max-ax-enabled`.
 
 ## Limitations
 

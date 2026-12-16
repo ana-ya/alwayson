@@ -69,6 +69,10 @@ Environment variables used by some flags (set them in the shell, never in the re
 | `--skip-info` | `true` | Skip logging events that would be written at info level (Normal event adds). Warning events and controller lifecycle logs are still written. Normal update/delete logs stay at debug and still follow --log-level. |
 | `--threshold-critical` | `0.5` | Blast-radius lower bound for a critical issue (default 0.5, inclusive). |
 | `--threshold-warning` | `0.2` | Blast-radius lower bound for a warning issue (default 0.2). Blast in [warning, critical) opens a warning issue; below this the event is only remembered. |
+| `--scheduler-enabled` | `false` | Enable scheduled cluster reports in interactive text chat when UI, Gemini, X-Ray and Kubernetes MCP tools are available. |
+| `--max-ax-enabled` | `false` | Enable interactive AX task management independently of scheduling. |
+| `--max-ax-endpoint` | `ax-server.ax-system.svc.cluster.local:8080` | Internal AX gRPC endpoint. |
+| `--max-ax-allowed` | (empty) | Allowed AX mutation identity; only `default/sample-835359` is eligible. |
 | `--ui` | `true` | Serve the web UI (service graph, events, issues, health, chat, voice) at / on the --mcp-listen server. On by default; needs --mcp-listen. |
 | `--usage-flush-interval` | `1m0s` | How often to write dirty usage buckets to x-ray memory. Also flushed on shutdown. Default 1m. Not on every call. |
 | `--usage-ttl` | `35d` | TTL for usage notes in --xray-memory-map (type=usage, memory_key=usage:<model>:<yyyy-mm-dd>). Default 35d. |
