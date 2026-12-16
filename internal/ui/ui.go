@@ -24,6 +24,7 @@ import (
 	"github.com/triageagent-dev/alwayson/internal/filter"
 	"github.com/triageagent-dev/alwayson/internal/issue"
 	"github.com/triageagent-dev/alwayson/internal/observe"
+	"github.com/triageagent-dev/alwayson/internal/scheduler"
 	"github.com/triageagent-dev/alwayson/internal/usage"
 )
 
@@ -63,6 +64,7 @@ type Options struct {
 	CatalogTTL  time.Duration  // default 5m; ignored when Catalog is nil
 	Issues      IssueLister
 	Events      EventLister
+	Scheduler   *scheduler.Scheduler
 	AXConfirm   *ax.Confirmations
 	VoiceChat   *chat.Engine
 	Chat        *chat.Engine // nil disables chat
@@ -112,6 +114,10 @@ func Handler(o Options) http.Handler {
 	mux.HandleFunc("GET /api/graph", o.graph)
 	mux.HandleFunc("GET /api/usage", o.usage)
 	mux.HandleFunc("POST /api/chat", o.chat)
+	if o.Scheduler != nil {
+		mux.HandleFunc("GET /api/scheduled-tasks", o.scheduledTasks)
+		mux.HandleFunc("GET /api/scheduled-tasks/{id}", o.scheduledTask)
+	}
 	if o.AXConfirm != nil {
 		mux.HandleFunc("POST /api/ax/confirm", o.confirmAX)
 	}
@@ -144,12 +150,13 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 
 func (o Options) config(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
-		"chat":        o.Chat != nil && o.Chat.LLM != nil,
-		"voice":       o.Live != nil && o.Chat != nil,
-		"chat_model":  o.ChatModel,
-		"voice_model": o.VoiceModel,
-		"workspace":   o.Workspace,
-		"version":     o.Version,
+		"chat":            o.Chat != nil && o.Chat.LLM != nil,
+		"scheduled_tasks": o.Scheduler != nil,
+		"voice":           o.Live != nil && o.Chat != nil,
+		"chat_model":      o.ChatModel,
+		"voice_model":     o.VoiceModel,
+		"workspace":       o.Workspace,
+		"version":         o.Version,
 	})
 }
 

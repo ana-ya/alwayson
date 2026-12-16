@@ -3,6 +3,7 @@ import { el, svg } from './dom.js';
 import { Voice } from './voice.js';
 import { renderMarkdown } from './markdown.js';
 import { api } from './api.js';
+import { createTaskPoller, taskResultText } from './scheduled.js';
 
 // Chat panel: text over SSE, an outlined mic, and a filled send (arrow-up)
 // button. Mic turns red with a pulsing ring while listening.
@@ -55,6 +56,27 @@ export function mountChat(root, config, hooks = {}) {
   };
   const note = (text) => add('note', text);
 
+  // Reports are rendered as text nodes, including any cluster-provided content.
+  const poller = config.scheduled_tasks ? createTaskPoller({
+    load: api.scheduledTasks,
+    loadResult: (task) => api.scheduledTask(task.id),
+    onScheduled: (task) => note(`Cluster report scheduled · ${task.id} · expected ${new Date(task.due).toLocaleString()}`),
+    onResult: (task) => {
+      const message = el('div', { class: 'msg model' },
+        el('pre', { class: 'scheduled-report' }, taskResultText(task)));
+      log.append(message);
+      log.scrollTop = log.scrollHeight;
+    },
+    onError: (err) => {
+      if (err.message?.includes('session expired')) note(err.message);
+    },
+  }) : null;
+  if (poller) {
+    const visibility = () => document.hidden ? poller.stop() : poller.start();
+    document.addEventListener('visibilitychange', visibility);
+    visibility();
+  }
+
   function addModel(text) {
     const m = el('div', { class: 'msg model' });
     m.append(renderMarkdown(text || '', mdOpts()));
@@ -87,7 +109,8 @@ export function mountChat(root, config, hooks = {}) {
     let modelMsg = null;
     try {
       await streamChat(history, (ev) => {
-        if (ev.type === 'confirmation' && ev.confirmation) {
+        if (ev.type === 'scheduled' && ev.scheduled) poller?.observe(ev.scheduled);
+        else if (ev.type === 'confirmation' && ev.confirmation) {
           const p = ev.confirmation;
           const row = note(`Confirm ${p.operation} of ${p.atespace}/${p.name}? `);
           const button = el('button', { type: 'button' }, 'Confirm');

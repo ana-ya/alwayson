@@ -14,6 +14,16 @@ async function getJSON(path, params = {}) {
   return body;
 }
 
+async function scheduledJSON(path) {
+  const res = await fetch(path, {
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+    signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined,
+  });
+  if (!res.ok) throw new Error(res.status === 401 ? 'Browser session expired. Reload the page.' : 'Scheduled tasks unavailable.');
+  return res.json();
+}
+
 export const api = {
   config: () => getJSON('/api/config'),
   issues: (p) => getJSON('/api/issues', p),
@@ -22,6 +32,8 @@ export const api = {
   health: (p) => getJSON('/api/health', p),
   graph: (p) => getJSON('/api/graph', p),
   usage: (p) => getJSON('/api/usage', p),
+  scheduledTasks: async () => (await scheduledJSON('/api/scheduled-tasks')).tasks || [],
+  scheduledTask: (id) => scheduledJSON('/api/scheduled-tasks/' + encodeURIComponent(id)),
 };
 
 // streamChat POSTs the history and calls onEvent for each SSE event

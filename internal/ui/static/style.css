@@ -273,3 +273,10 @@ svg .node-label.neighbor { fill: #9ca3af; font-weight: 500; }
 }
 .chat .md-issue:hover, .chat .md-service:hover { border-color: #6b7280; color: #fff; }
 .chat .md-issue { color: #f59e0b; }
+
+.scheduled-report {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  font: inherit;
+}

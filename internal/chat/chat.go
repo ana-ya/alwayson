@@ -57,6 +57,7 @@ type Event struct {
 	Text         string         `json:"text,omitempty"`
 	Model        string         `json:"model,omitempty"`
 	Confirmation map[string]any `json:"confirmation,omitempty"`
+	Scheduled    map[string]any `json:"scheduled,omitempty"`
 }
 
 // Engine runs chat requests.
@@ -251,6 +252,9 @@ func (e *Engine) Run(ctx context.Context, history []Message, emit func(Event)) e
 			}
 			emit(Event{Type: "tool", Tool: c.Name, Args: c.Args})
 			result := e.CallTool(ctx, c.Name, c.Args)
+			if c.Name == "schedule_cluster_report" && result["id"] != nil && result["due"] != nil && result["state"] == "Pending" {
+				emit(Event{Type: "scheduled", Scheduled: map[string]any{"id": result["id"], "due": result["due"], "state": "Pending"}})
+			}
 			if (c.Name == "suspend_ax_task" || c.Name == "resume_ax_task") && result["confirmation_id"] != nil {
 				emit(Event{Type: "confirmation", Confirmation: result})
 				result = map[string]any{"status": "awaiting explicit user confirmation in UI"}

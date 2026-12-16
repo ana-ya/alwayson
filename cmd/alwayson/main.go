@@ -374,6 +374,7 @@ func newUI(ctx context.Context, cfg config.Config, log zerolog.Logger, gem *gemi
 		opts.AXConfirm = confirmations
 	}
 	if sched != nil {
+		opts.Scheduler = sched
 		if opts.VoiceChat == nil {
 			opts.VoiceChat = &chat.Engine{Model: engine.Model, Tools: tools, Memory: engine.Memory, Prompt: engine.Prompt, LLM: engine.LLM, Log: log}
 		}
